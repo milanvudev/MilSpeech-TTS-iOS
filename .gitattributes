@@ -1,0 +1,10 @@
+/MilSpeech/Models/backbone/heads.bin filter=lfs diff=lfs merge=lfs -text
+/MilSpeech/Models/backbone/vieneu_backbone_shared.data filter=lfs diff=lfs merge=lfs -text
+/MilSpeech/Models/codec/moss_audio_tokenizer_decode_shared.data filter=lfs diff=lfs merge=lfs -text
+/MilSpeech/Models/sea_g2p.bin filter=lfs diff=lfs merge=lfs -text
+/VieneuKit/Frameworks/SeaG2P.xcframework/ios-arm64-simulator/libsea_g2p_rs.a filter=lfs diff=lfs merge=lfs -text
+/VieneuKit/Frameworks/SeaG2P.xcframework/ios-arm64/libsea_g2p_rs.a filter=lfs diff=lfs merge=lfs -text
+/VieneuKit/Frameworks/SeaG2P.xcframework/macos-arm64/libsea_g2p_rs.a filter=lfs diff=lfs merge=lfs -text
+/VieneuKit/Frameworks/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/onnxruntime filter=lfs diff=lfs merge=lfs -text
+/VieneuKit/Frameworks/onnxruntime.xcframework/ios-arm64_x86_64-simulator/onnxruntime.framework/onnxruntime filter=lfs diff=lfs merge=lfs -text
+/VieneuKit/Frameworks/onnxruntime.xcframework/macos-arm64_x86_64/onnxruntime.framework/Versions/A/onnxruntime filter=lfs diff=lfs merge=lfs -text

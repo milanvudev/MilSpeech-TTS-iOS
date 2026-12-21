@@ -1,0 +1,4 @@
+module SeaG2PC {
+    header "sea_g2p.h"
+    export *
+}
