@@ -165,10 +165,12 @@ final class SpeechService: ObservableObject {
         guard let cloner else { cloneError = "Model chưa sẵn sàng"; return }
         cloneError = nil
         progressText = "Đang đọc file âm thanh…"
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         workQueue.async { [weak self] in
             guard let self else { return }
+            // Security scope must cover the whole read — the file lives outside
+            // the sandbox, so hold it until loadMono finishes.
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 let (wav, sr) = try AudioFileLoader.loadMono(url)
                 let name = url.deletingPathExtension().lastPathComponent
