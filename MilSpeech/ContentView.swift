@@ -1,17 +1,29 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var speech: SpeechService
     @State private var text = "Xin chào! Mình là MilSpeech, trợ lý đọc văn bản tiếng Việt chạy hoàn toàn offline trên thiết bị của bạn."
     @State private var cloneName = ""
+    @State private var showTextPicker = false
+    @State private var showAudioPicker = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Nhập văn bản cần đọc")
-                            .font(.headline)
+                        HStack {
+                            Text("Nhập văn bản cần đọc")
+                                .font(.headline)
+                            Spacer()
+                            Button {
+                                showTextPicker = true
+                            } label: {
+                                Label("File .txt", systemImage: "doc.text")
+                                    .font(.footnote)
+                            }
+                        }
                         TextEditor(text: $text)
                             .frame(minHeight: 140)
                             .padding(8)
@@ -51,6 +63,17 @@ struct ContentView: View {
                                       systemImage: speech.isRecording ? "stop.circle.fill" : "mic.fill")
                             }
                             .tint(speech.isRecording ? .red : .blue)
+                        }
+                        HStack {
+                            Button {
+                                showAudioPicker = true
+                            } label: {
+                                Label("Chọn file audio…", systemImage: "waveform")
+                                    .font(.footnote)
+                            }
+                            Text("mp3/m4a/wav, tối đa 1 phút")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                         if speech.isRecording {
                             ProgressView(value: min(speech.recordSeconds / SpeechService.maxRecordSeconds, 1))
@@ -101,10 +124,42 @@ struct ContentView: View {
                     .tint(.red)
                     .disabled(speech.state != .speaking)
                 }
+
+                HStack(spacing: 16) {
+                    Button {
+                        speech.exportSpeech(text)
+                    } label: {
+                        Label("Xuất file", systemImage: "square.and.arrow.down")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(speech.state == .loading || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if let url = speech.exportedURL {
+                        ShareLink(item: url) {
+                            Label("Chia sẻ", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
             }
             .navigationTitle("MilSpeech")
+            .fileImporter(isPresented: $showTextPicker, allowedContentTypes: [.plainText]) { result in
+                if case .success(let url) = result {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    if let s = try? String(contentsOf: url, encoding: .utf8) {
+                        text = s
+                    }
+                }
+            }
+            .fileImporter(isPresented: $showAudioPicker, allowedContentTypes: [.audio]) { result in
+                if case .success(let url) = result {
+                    speech.importVoiceFile(url)
+                }
+            }
             .overlay {
                 switch speech.state {
                 case .loading:

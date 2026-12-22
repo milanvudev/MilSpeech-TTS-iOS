@@ -18,6 +18,7 @@ final class SpeechService: ObservableObject {
     @Published private(set) var isRecording = false
     @Published private(set) var recordSeconds = 0.0
     @Published private(set) var recordedCount = 0
+    @Published var exportedURL: URL?
     @Published var cloneError: String?
 
     private var engine: VieNeuEngine?
@@ -110,15 +111,7 @@ final class SpeechService: ObservableObject {
         workQueue.async { [weak self] in
             guard let self else { return }
             do {
-                let models = try self.modelsURL()
-                let voices = try VoiceStore.load(url: models.appendingPathComponent("voices_v3_turbo.json"))
-                let voice: (refCodes: [[Int32]], speakerEmb: [Float])
-                if let clone = clonedVoices.first(where: { $0.name == voiceName }) {
-                    voice = (clone.refCodes, clone.speakerEmb)
-                } else {
-                    let v = voices.presets.first { $0.name == voiceName } ?? voices.presets[0]
-                    voice = (v.refCodes, v.speakerEmb)
-                }
+                let voice = currentVoice(voiceName)
 
                 let chunks = try pipeline.normalizeToChunksV3(text: text)
                 let gaps = TextPipeline.gapsToSilence(chunks.gaps)
@@ -152,6 +145,84 @@ final class SpeechService: ObservableObject {
                 }
             } catch {
                 DispatchQueue.main.async { self.state = .error("\(error)"); self.progressText = "" }
+            }
+        }
+    }
+
+    /// Voice lookup shared by speak/export: cloned voices win on name match.
+    private func currentVoice(_ name: String) -> (refCodes: [[Int32]]?, speakerEmb: [Float]?) {
+        if let c = clonedVoices.first(where: { $0.name == name }) { return (c.refCodes, c.speakerEmb) }
+        if let v = voices.first(where: { $0.name == name }) { return (v.refCodes, v.speakerEmb) }
+        if let v = voices.first { return (v.refCodes, v.speakerEmb) }
+        return (nil, nil)
+    }
+
+    // MARK: - File import / export
+
+    /// Enroll a voice from an audio file (mp3/m4a/wav…, up to 60s; the
+    /// enroll step trims to the best ~8s like the Python pipeline).
+    func importVoiceFile(_ url: URL) {
+        guard let cloner else { cloneError = "Model chưa sẵn sàng"; return }
+        cloneError = nil
+        progressText = "Đang đọc file âm thanh…"
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                let (wav, sr) = try AudioFileLoader.loadMono(url)
+                let name = url.deletingPathExtension().lastPathComponent
+                let prof = try cloner.enroll(wav: wav, sr: sr, name: name)
+                try self.cloneStore?.save(prof)
+                DispatchQueue.main.async {
+                    self.clonedVoices.removeAll { $0.name == prof.name }
+                    self.clonedVoices.append(prof)
+                    self.clonedVoices.sort { $0.name < $1.name }
+                    self.selectedVoice = prof.name
+                    self.progressText = ""
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.cloneError = "Đọc file thất bại: \(error.localizedDescription)"
+                    self.progressText = ""
+                }
+            }
+        }
+    }
+
+    /// Synthesize the whole text and write a 48kHz WAV to tmp; sets exportedURL.
+    func exportSpeech(_ text: String) {
+        guard state == .ready, let engine, let pipeline else { return }
+        exportedURL = nil
+        let voiceName = selectedVoice
+        progressText = "Đang xuất file…"
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                let voice = self.currentVoice(voiceName)
+                let chunks = try pipeline.normalizeToChunksV3(text: text)
+                let gaps = TextPipeline.gapsToSilence(chunks.gaps)
+                var all: [[Float]] = []
+                for chunk in chunks.chunks {
+                    let ph = try pipeline.phonemizeChunk(chunk)
+                    if TextPipeline.isCueOnly(ph) { continue }
+                    let wav = try engine.infer(phonemes: ph,
+                                               refCodes: voice.refCodes,
+                                               speakerEmb: voice.speakerEmb)
+                    if !wav.isEmpty { all.append(wav) }
+                }
+                let joined = TextPipeline.joinAudioChunks(all, sampleRate: 48_000, silencePs: gaps)
+                let path = NSTemporaryDirectory() + "milspeech_\(Int(Date().timeIntervalSince1970)).wav"
+                try WavWriter.write(joined, path: path)
+                DispatchQueue.main.async {
+                    self.exportedURL = URL(fileURLWithPath: path)
+                    self.progressText = ""
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.cloneError = "Xuất file thất bại: \(error.localizedDescription)"
+                    self.progressText = ""
+                }
             }
         }
     }
