@@ -155,7 +155,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .fileImporter(isPresented: $showAudioPicker, allowedContentTypes: [.audio]) { result in
+            .fileImporter(isPresented: $showAudioPicker, allowedContentTypes: [.content]) { result in
                 if case .success(let url) = result {
                     speech.importVoiceFile(url)
                 }
