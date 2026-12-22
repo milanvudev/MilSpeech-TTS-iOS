@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var cloneName = ""
     @State private var showTextPicker = false
     @State private var showAudioPicker = false
+    @State private var importError: String?
 
     var body: some View {
         NavigationStack {
@@ -23,6 +24,9 @@ struct ContentView: View {
                                 Label("File .txt", systemImage: "doc.text")
                                     .font(.footnote)
                             }
+                        }
+                        if let err = importError {
+                            Text(err).font(.footnote).foregroundStyle(.red)
                         }
                         TextEditor(text: $text)
                             .frame(minHeight: 140)
@@ -144,20 +148,33 @@ struct ContentView: View {
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
+
+                Text("MilSpeech v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
             .navigationTitle("MilSpeech")
-            .fileImporter(isPresented: $showTextPicker, allowedContentTypes: [.plainText]) { result in
-                if case .success(let url) = result {
+            .fileImporter(isPresented: $showTextPicker, allowedContentTypes: [.content]) { result in
+                switch result {
+                case .success(let url):
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     if let s = try? String(contentsOf: url, encoding: .utf8) {
                         text = s
+                        importError = nil
+                    } else {
+                        importError = "Không đọc được file — chỉ hỗ trợ văn bản UTF-8."
                     }
+                case .failure(let err):
+                    importError = "Chọn file thất bại: \(err.localizedDescription)"
                 }
             }
             .fileImporter(isPresented: $showAudioPicker, allowedContentTypes: [.content]) { result in
-                if case .success(let url) = result {
+                switch result {
+                case .success(let url):
                     speech.importVoiceFile(url)
+                case .failure(let err):
+                    speech.cloneError = "Chọn file thất bại: \(err.localizedDescription)"
                 }
             }
             .overlay {
