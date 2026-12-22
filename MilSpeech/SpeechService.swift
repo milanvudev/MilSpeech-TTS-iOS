@@ -12,12 +12,24 @@ final class SpeechService: ObservableObject {
 
     @Published private(set) var state: State = .idle
     @Published var voices: [VoicePreset] = []
+    @Published var clonedVoices: [ClonedVoiceProfile] = []
     @Published var selectedVoice: String = ""
     @Published var progressText = ""
+    @Published private(set) var isRecording = false
+    @Published private(set) var recordSeconds = 0.0
+    @Published private(set) var recordedCount = 0
+    @Published var cloneError: String?
 
     private var engine: VieNeuEngine?
     private var pipeline: TextPipeline?
     private var voicesURL: URL?
+    private var cloner: VoiceCloner?
+    private var cloneStore: CloneVoiceStore?
+    private var recordEngine: AVAudioEngine?
+    private var recorded: [Float] = []
+    private var recordSampleRate = 48_000.0
+    private var recordTimer: Timer?
+    private let recordedLock = NSLock()
 
     private let audioEngine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -54,10 +66,16 @@ final class SpeechService: ObservableObject {
                 try self.audioEngine.start()
                 self.player.play()
 
+                let store = CloneVoiceStore()
                 DispatchQueue.main.async {
                     self.engine = eng
                     self.pipeline = pipe
                     self.voices = voices.presets
+                    self.clonedVoices = store.loadAll()
+                    self.cloneStore = store
+                    self.cloner = try? VoiceCloner(
+                        codecDir: models.appendingPathComponent("codec"),
+                        speakerEncoderPath: models.appendingPathComponent("speaker_encoder.onnx").path)
                     if let d = voices.defaultName { self.selectedVoice = d }
                     else if let f = voices.presets.first { self.selectedVoice = f.name }
                     self.state = .ready
@@ -94,7 +112,13 @@ final class SpeechService: ObservableObject {
             do {
                 let models = try self.modelsURL()
                 let voices = try VoiceStore.load(url: models.appendingPathComponent("voices_v3_turbo.json"))
-                let voice = voices.presets.first { $0.name == voiceName } ?? voices.presets[0]
+                let voice: (refCodes: [[Int32]], speakerEmb: [Float])
+                if let clone = clonedVoices.first(where: { $0.name == voiceName }) {
+                    voice = (clone.refCodes, clone.speakerEmb)
+                } else {
+                    let v = voices.presets.first { $0.name == voiceName } ?? voices.presets[0]
+                    voice = (v.refCodes, v.speakerEmb)
+                }
 
                 let chunks = try pipeline.normalizeToChunksV3(text: text)
                 let gaps = TextPipeline.gapsToSilence(chunks.gaps)
@@ -138,6 +162,113 @@ final class SpeechService: ObservableObject {
         player.play()
         if state == .speaking { state = .ready }
         progressText = ""
+    }
+
+    // MARK: - Voice cloning
+
+    static let maxRecordSeconds: TimeInterval = 8.0
+
+    /// Toggle mic recording (3–8s of clean speech recommended).
+    func toggleRecording() {
+        if isRecording { stopRecording() } else { startRecording() }
+    }
+
+    private func startRecording() {
+        cloneError = nil
+        AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
+            DispatchQueue.main.async {
+                guard let self, granted else {
+                    self?.cloneError = "Chưa có quyền truy cập micro"
+                    return
+                }
+                self.beginRecording()
+            }
+        }
+    }
+
+    private func beginRecording() {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .default,
+                                    options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true)
+
+            let eng = AVAudioEngine()
+            let input = eng.inputNode
+            let fmt = input.outputFormat(forBus: 0)
+            recordSampleRate = fmt.sampleRate
+            recorded = []
+            DispatchQueue.main.async { self.recordedCount = 0 }
+            input.installTap(onBus: 0, bufferSize: 4096, format: fmt) { [weak self] buf, _ in
+                guard let self, let ch = buf.floatChannelData?[0] else { return }
+                let n = Int(buf.frameLength)
+                self.recordedLock.lock()
+                self.recorded.append(contentsOf: UnsafeBufferPointer(start: ch, count: n))
+                self.recordedLock.unlock()
+            }
+            try eng.start()
+            recordEngine = eng
+            isRecording = true
+            recordSeconds = 0
+            recordTimer?.invalidate()
+            recordTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                self.recordSeconds += 0.25
+                if self.recordSeconds >= Self.maxRecordSeconds { self.stopRecording() }
+            }
+        } catch {
+            cloneError = "Không mở được micro: \(error.localizedDescription)"
+        }
+    }
+
+    private func stopRecording() {
+        recordTimer?.invalidate()
+        recordTimer = nil
+        recordEngine?.inputNode.removeTap(onBus: 0)
+        recordEngine?.stop()
+        recordEngine = nil
+        isRecording = false
+        recordedLock.lock(); recordedCount = recorded.count; recordedLock.unlock()
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+    }
+
+    /// Enroll the just-recorded clip as a new cloned voice.
+    func enrollClone(name: String) {
+        guard let cloner else { cloneError = "Model chưa sẵn sàng"; return }
+        recordedLock.lock(); let wav = recorded; recordedLock.unlock()
+        guard !wav.isEmpty else { cloneError = "Chưa thu âm"; return }
+        let sr = Int(recordSampleRate)
+        let trimmed = String(name).trimmingCharacters(in: .whitespacesAndNewlines)
+        let voiceName = trimmed.isEmpty ? "Giọng của tôi" : trimmed
+        cloneError = nil
+        progressText = "Đang tạo giọng…"
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                let prof = try cloner.enroll(wav: wav, sr: sr, name: voiceName)
+                try self.cloneStore?.save(prof)
+                DispatchQueue.main.async {
+                    self.clonedVoices.removeAll { $0.name == prof.name }
+                    self.clonedVoices.append(prof)
+                    self.clonedVoices.sort { $0.name < $1.name }
+                    self.selectedVoice = prof.name
+                    self.progressText = ""
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.cloneError = "Tạo giọng thất bại: \(error.localizedDescription)"
+                    self.progressText = ""
+                }
+            }
+        }
+    }
+
+    func deleteClone(_ name: String) {
+        cloneStore?.delete(name)
+        clonedVoices.removeAll { $0.name == name }
+        if selectedVoice == name {
+            selectedVoice = voices.first?.name ?? ""
+        }
     }
 
     // MARK: - Audio scheduling (called from work queue)

@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MilSpeech cần micro để thu âm mẫu giọng của bạn phục vụ tính năng nhân bản giọng (voice cloning), xử lý hoàn toàn trên thiết bị.</string>
 	<key>UILaunchScreen_Generation</key>
 	<true/>
 	<key>UIBackgroundModes</key>

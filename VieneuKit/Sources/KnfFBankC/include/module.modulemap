@@ -1,0 +1,4 @@
+module KnfFBankC {
+    header "knf_fbank.h"
+    export *
+}

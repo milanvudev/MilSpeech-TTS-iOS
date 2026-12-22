@@ -10,12 +10,14 @@
 		A10000000000000000000001 /* MilSpeechApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* MilSpeechApp.swift */; };
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* SpeechService.swift */; };
+		A10000000000000000000004 /* CloneVoiceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* CloneVoiceStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A20000000000000000000001 /* MilSpeechApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilSpeechApp.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* SpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechService.swift; sourceTree = "<group>"; };
+		A20000000000000000000007 /* CloneVoiceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloneVoiceStore.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* MilSpeech.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MilSpeech.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000005 /* Models */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Models; sourceTree = "<group>"; };
 		A20000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -46,6 +48,7 @@
 				A20000000000000000000001 /* MilSpeechApp.swift */,
 				A20000000000000000000002 /* ContentView.swift */,
 				A20000000000000000000003 /* SpeechService.swift */,
+				A20000000000000000000007 /* CloneVoiceStore.swift */,
 				A20000000000000000000006 /* Info.plist */,
 				A20000000000000000000005 /* Models */,
 			);
@@ -139,6 +142,7 @@
 				A10000000000000000000001 /* MilSpeechApp.swift in Sources */,
 				A10000000000000000000002 /* ContentView.swift in Sources */,
 				A10000000000000000000003 /* SpeechService.swift in Sources */,
+				A10000000000000000000004 /* CloneVoiceStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

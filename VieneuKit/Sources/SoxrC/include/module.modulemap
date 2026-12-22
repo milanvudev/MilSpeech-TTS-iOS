@@ -1,0 +1,4 @@
+module SoxrC {
+    header "soxr_resample.h"
+    export *
+}

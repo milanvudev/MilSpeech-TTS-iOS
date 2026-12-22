@@ -13,10 +13,22 @@ let package = Package(
     targets: [
         .binaryTarget(name: "SeaG2P", path: "Frameworks/SeaG2P.xcframework"),
         .binaryTarget(name: "onnxruntime", path: "Frameworks/onnxruntime.xcframework"),
+        .binaryTarget(name: "KnfFBank", path: "Frameworks/KnfFBank.xcframework"),
+        .binaryTarget(name: "Soxr", path: "Frameworks/Soxr.xcframework"),
         .target(
             name: "SeaG2PC",
             dependencies: ["SeaG2P"],
             path: "Sources/SeaG2PC"
+        ),
+        .target(
+            name: "KnfFBankC",
+            dependencies: ["KnfFBank"],
+            path: "Sources/KnfFBankC"
+        ),
+        .target(
+            name: "SoxrC",
+            dependencies: ["Soxr"],
+            path: "Sources/SoxrC"
         ),
         .target(
             name: "ONNXRuntimeC",
@@ -25,7 +37,7 @@ let package = Package(
         ),
         .target(
             name: "VieneuKit",
-            dependencies: ["SeaG2PC", "ONNXRuntimeC"],
+            dependencies: ["SeaG2PC", "ONNXRuntimeC", "KnfFBankC", "SoxrC"],
             path: "Sources/VieneuKit"
         ),
         .executableTarget(

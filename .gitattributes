@@ -8,3 +8,4 @@
 /VieneuKit/Frameworks/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/onnxruntime filter=lfs diff=lfs merge=lfs -text
 /VieneuKit/Frameworks/onnxruntime.xcframework/ios-arm64_x86_64-simulator/onnxruntime.framework/onnxruntime filter=lfs diff=lfs merge=lfs -text
 /VieneuKit/Frameworks/onnxruntime.xcframework/macos-arm64_x86_64/onnxruntime.framework/Versions/A/onnxruntime filter=lfs diff=lfs merge=lfs -text
+/MilSpeech/Models/codec/moss_audio_tokenizer_encode.data filter=lfs diff=lfs merge=lfs -text

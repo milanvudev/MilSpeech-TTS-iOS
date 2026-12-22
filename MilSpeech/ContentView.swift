@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var speech: SpeechService
     @State private var text = "Xin chào! Mình là MilSpeech, trợ lý đọc văn bản tiếng Việt chạy hoàn toàn offline trên thiết bị của bạn."
+    @State private var cloneName = ""
 
     var body: some View {
         NavigationStack {
@@ -24,9 +25,51 @@ struct ContentView: View {
                                 ForEach(speech.voices, id: \.name) { v in
                                     Text(v.name).tag(v.name)
                                 }
+                                ForEach(speech.clonedVoices, id: \.name) { v in
+                                    Text("🎙 " + v.name).tag(v.name)
+                                }
                             }
                             .pickerStyle(.menu)
                             .disabled(speech.voices.isEmpty)
+                        }
+
+                        Divider()
+
+                        // Voice cloning
+                        Text("Nhân bản giọng")
+                            .font(.headline)
+                        Text("Thu âm 3–8 giây nói chuyện rõ ràng (nên dùng tai nghe để tránh tiếng vọng), rồi đặt tên và lưu.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            TextField("Tên giọng mới", text: $cloneName)
+                                .textFieldStyle(.roundedBorder)
+                            Button {
+                                speech.toggleRecording()
+                            } label: {
+                                Label(speech.isRecording ? "Dừng \(Int(speech.recordSeconds))s" : "Thu âm",
+                                      systemImage: speech.isRecording ? "stop.circle.fill" : "mic.fill")
+                            }
+                            .tint(speech.isRecording ? .red : .blue)
+                        }
+                        if speech.isRecording {
+                            ProgressView(value: min(speech.recordSeconds / SpeechService.maxRecordSeconds, 1))
+                        }
+                        if let err = speech.cloneError {
+                            Text(err).font(.footnote).foregroundStyle(.red)
+                        }
+                        HStack {
+                            Button("Lưu giọng") { speech.enrollClone(name: cloneName) }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(speech.recordedCount == 0 || speech.isRecording)
+                            if !speech.clonedVoices.isEmpty {
+                                Menu("Xóa giọng đã lưu") {
+                                    ForEach(speech.clonedVoices, id: \.name) { v in
+                                        Button(v.name, role: .destructive) { speech.deleteClone(v.name) }
+                                    }
+                                }
+                            }
+                            Spacer()
                         }
                     }
                     .padding()
